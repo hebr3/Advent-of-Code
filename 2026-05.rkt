@@ -1,11 +1,7 @@
 #lang racket
 
-(define (input->data filename)
-  (with-input-from-file filename
-    (λ () (port->string (current-input-port)))))
-
 ;; Test data
-(define data (input->data "input/2026-05.txt"))
+(define data (file->string "input/2026-05.txt"))
 
 (define test "[9] [*9] [/2] [1->9] [oct] [bksp]")
 
@@ -61,11 +57,11 @@
 (define (part-A input)
   (define parts (string-split input " "))
   (define buttons (cons (nop-func) (map parts->buttons parts)))
-  (define three-presses (cartesian-product buttons buttons buttons))
+;  (define three-presses (cartesian-product buttons buttons buttons))
   (define results
-    (for/list ([presses three-presses])
-      (run (microwave 0 presses))))
-  (apply + (remove-duplicates results)))
+    (for*/set ([a buttons][b buttons][c buttons])
+      (run (microwave 0 (list a b c)))))
+  (apply + (set->list results)))
 
 (part-A test)
 (part-A data)
