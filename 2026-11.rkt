@@ -1,5 +1,5 @@
 #lang racket
-(require graph)
+
 ;; Test data
 (define data (file->string "input/2026-11.txt"))
 
@@ -17,43 +17,34 @@ acc = 4769 - acc if acc < 2385
 acc = acc + -359")
 
 ;; Helper Functions
-(define rx-fn  #px"^acc = (-*\\d+|acc) ([-\\+]) (-*\\d+|acc)$")
-(define rx-fnp #px"^acc = (-*\\d+|acc) ([-\\+]) (-*\\d+|acc) if (-*\\d+|acc) (>|<) (-*\\d+|acc)$")
+(define rx-fn  #px"^acc = (-?\\d+|acc) ([-\\+]) (-?\\d+|acc)$")
+(define rx-fnp #px"^acc = (-?\\d+|acc) ([-\\+]) (-?\\d+|acc) if (-?\\d+|acc) (>|<) (-?\\d+|acc)$")
 
 (define (regex-line line)
   (or (regexp-match rx-fn line)
       (regexp-match rx-fnp line)
       (error 'parse-line "no match for ~a" line)))
 
+(define (op->proc op)
+  (if (string=? op "+") + -))
+(define (cp->proc cp)
+  (if (string=? cp ">") > <))
+
 (define (make-fn op a b)
-  (match (list op a)
-    [(list "+" "acc") (λ (x) (+ x (string->number b)))]
-    [(list "-" "acc") (λ (x) (- x (string->number b)))]
-    [(list "+" _)     (λ (x) (+ (string->number a) x))]
-    [(list "-" _)     (λ (x) (- (string->number a) x))]
-    [_                (error 'make-fn "no match for ~a" (list op a))]))
+  (match (list a)
+    [(list "acc") (λ (x) ((op->proc op) x (string->number b)))]
+    [(list _)     (λ (x) ((op->proc op) (string->number a) x))]
+    [_            (error 'make-fn "no match for ~a" (list op a))]))
 
-(define (make-fnp op a b p c d)
-  (match (list op a p c)
-    [(list "+" "acc" ">" "acc") (λ (x) (if (> x (string->number d)) (+ x (string->number b)) x))]
-    [(list "+" "acc" "<" "acc") (λ (x) (if (< x (string->number d)) (+ x (string->number b)) x))]
-    [(list "-" "acc" ">" "acc") (λ (x) (if (> x (string->number d)) (- x (string->number b)) x))]
-    [(list "-" "acc" "<" "acc") (λ (x) (if (< x (string->number d)) (- x (string->number b)) x))]
-    [(list "+" "acc" ">" _)     (λ (x) (if (> (string->number c) d) (+ x (string->number b)) x))]
-    [(list "+" "acc" "<" _)     (λ (x) (if (< (string->number c) d) (+ x (string->number b)) x))]
-    [(list "-" "acc" ">" _)     (λ (x) (if (> (string->number c) d) (- x (string->number b)) x))]
-    [(list "-" "acc" "<" _)     (λ (x) (if (< (string->number c) d) (- x (string->number b)) x))]
-    [(list "+" _ ">" "acc")     (λ (x) (if (> x (string->number d)) (+ (string->number a) x) x))]
-    [(list "+" _ "<" "acc")     (λ (x) (if (< x (string->number d)) (+ (string->number a) x) x))]
-    [(list "-" _ ">" "acc")     (λ (x) (if (> x (string->number d)) (- (string->number a) x) x))]
-    [(list "-" _ "<" "acc")     (λ (x) (if (< x (string->number d)) (- (string->number a) x) x))]
-    [(list "+" _ ">" _)         (λ (x) (if (> (string->number c) x) (+ (string->number a) x) x))]
-    [(list "+" _ "<" _)         (λ (x) (if (< (string->number c) x) (+ (string->number a) x) x))]
-    [(list "-" _ ">" _)         (λ (x) (if (> (string->number c) x) (- (string->number a) x) x))]
-    [(list "-" _ "<" _)         (λ (x) (if (< (string->number c) x) (- (string->number a) x) x))]
-    [_                          (error 'make-fnp "no match for ~a" (list op a p c))]))
+(define (make-fnp op a b cp c d)
+  (match (list a c)
+    [(list "acc" "acc") (λ (x) (if ((cp->proc cp) x (string->number d)) ((op->proc op) x (string->number b)) x))]
+    [(list "acc" _)     (λ (x) (if ((cp->proc cp) (string->number c) x) ((op->proc op) x (string->number b)) x))]
+    [(list _ "acc")     (λ (x) (if ((cp->proc cp) x (string->number d)) ((op->proc op) (string->number a) x) x))]
+    [(list _ _)         (λ (x) (if ((cp->proc cp) (string->number c) x) ((op->proc op) (string->number a) x) x))]
+    [_                  (error 'make-fnp "no match for ~a" (list op a cp c))]))
 
-(define (parse-line line)
+(define (line->func line)
   (match (regex-line line)
     [(list _ a op b)
      (make-fn op a b)]
@@ -62,12 +53,9 @@ acc = acc + -359")
 
 ;; Main Function
 (define (part-A input)
-  (define lines (string-split input "\n"))
-  (define funcs (for/list ([line lines]) (parse-line line)))
   (for/fold ([acc 2026])
-            ([fn funcs])
-    (displayln (list acc fn))
-    (fn acc)))
+            ([line (string-split input #px"\r?\n")])
+    ((line->func line) acc)))
   
 
 (part-A test)
@@ -76,5 +64,5 @@ acc = acc + -359")
 (define (part-B input)
   input)
   
-;(part-B test1)
+;(part-B test)
 ;(part-B data)
